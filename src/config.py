@@ -12,10 +12,13 @@ LOOKBACK_WINDOW = 30  # Kaç günlük geçmiş verilere bakılacak
 TRANSACTION_FEE = 0.000  # %0.1 işlem komisyonu oalcak şu anda 0 midas muhabbeti
 
 # RL Training Settings
-TOTAL_TIMESTEPS = 100000  # Toplam eğitim adımı
+TOTAL_TIMESTEPS = 500000  # Toplam eğitim adımı (500K for better learning)
 LEARNING_RATE = 0.0003
-BATCH_SIZE = 64
+BATCH_SIZE = 128  # Increased for GPU efficiency
 N_STEPS = 2048
+
+# Device Settings
+DEVICE = 'auto'  # 'auto' will use GPU if available, else CPU
 
 # Model Settings
 MODEL_NAME = "ppo_trading_model"

@@ -17,7 +17,8 @@ class TradingAgent:
         learning_rate: float = 0.0003,
         n_steps: int = 2048,
         batch_size: int = 64,
-        verbose: int = 1
+        verbose: int = 1,
+        device: str = 'auto'
     ):
         """
         Initialize Trading Agent
@@ -28,8 +29,19 @@ class TradingAgent:
             n_steps: Number of steps to run for each environment per update
             batch_size: Minibatch size
             verbose: Verbosity level
+            device: Device to use ('auto', 'cuda', 'cpu')
         """
         self.env = DummyVecEnv([lambda: env])
+        
+        # Check device availability
+        import torch
+        if device == 'auto':
+            device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        
+        if device == 'cuda':
+            print("🚀 Using GPU (CUDA) for training!")
+        else:
+            print("💻 Using CPU for training")
         
         self.model = PPO(
             "MlpPolicy",
@@ -38,6 +50,7 @@ class TradingAgent:
             n_steps=n_steps,
             batch_size=batch_size,
             verbose=verbose,
+            device=device,
             tensorboard_log="./logs/tensorboard/"
         )
         

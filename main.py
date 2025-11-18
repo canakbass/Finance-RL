@@ -75,7 +75,8 @@ def main():
         learning_rate=LEARNING_RATE,
         n_steps=N_STEPS,
         batch_size=BATCH_SIZE,
-        verbose=1
+        verbose=1,
+        device=DEVICE
     )
     
     # Create callback for monitoring
