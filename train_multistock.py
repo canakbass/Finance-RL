@@ -37,10 +37,16 @@ class ProgressCallback(BaseCallback):
             print(f"🚀 Speed: {steps_per_sec:.1f} steps/sec")
             
             # Get portfolio value from last episode
-            if len(self.model.ep_info_buffer) > 0:
-                recent_rewards = [ep_info['r'] for ep_info in self.model.ep_info_buffer[-10:]]
-                avg_reward = np.mean(recent_rewards)
-                print(f"💰 Avg Episode Reward (last 10): {avg_reward:.4f}")
+            try:
+                if hasattr(self.model, 'ep_info_buffer') and len(self.model.ep_info_buffer) > 0:
+                    # ep_info_buffer is a deque, convert to list first
+                    recent_episodes = list(self.model.ep_info_buffer)[-10:]
+                    if recent_episodes:
+                        recent_rewards = [ep_info['r'] for ep_info in recent_episodes]
+                        avg_reward = np.mean(recent_rewards)
+                        print(f"💰 Avg Episode Reward (last 10): {avg_reward:.4f}")
+            except Exception as e:
+                pass  # Skip if buffer access fails
             
             print(f"{'='*70}\n")
         
