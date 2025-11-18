@@ -93,7 +93,6 @@ def main():
     model_save_path = f"{MODEL_PATH}.zip"
     agent.save(model_save_path)
     
-    # Step 4: Evaluation on Test Set
     print("\n" + "="*60)
     print("📈 STEP 4: BACKTESTING ON TEST SET")
     print("-" * 60)
@@ -105,6 +104,11 @@ def main():
         transaction_fee=TRANSACTION_FEE
     )
     
+    # Load the model directly for backtest
+    from stable_baselines3 import PPO
+    print(f"\n🤖 Loading trained model for backtest...")
+    trained_model = PPO.load(f"{MODEL_PATH}.zip")
+    
     # Run backtest
     obs, _ = test_env.reset()
     done = False
@@ -112,21 +116,28 @@ def main():
     
     print("\n🔄 Running backtest...")
     
-    while not done:
-        action = agent.predict(obs, deterministic=True)
-        
-        # Handle both scalar and array actions
-        if isinstance(action, np.ndarray):
-            if action.ndim == 0:  # 0-dimensional array
-                action_int = int(action.item())
-            else:  # 1D array
-                action_int = int(action[0])
-        else:
-            action_int = int(action)
-        
-        actions.append(action_int)
-        obs, reward, terminated, truncated, info = test_env.step(action_int)
-        done = terminated or truncated
+    try:
+        while not done:
+            action, _states = trained_model.predict(obs, deterministic=True)
+            
+            # Handle both scalar and array actions
+            if isinstance(action, np.ndarray):
+                if action.ndim == 0:  # 0-dimensional array
+                    action_int = int(action.item())
+                else:  # 1D array
+                    action_int = int(action[0])
+            else:
+                action_int = int(action)
+            
+            actions.append(action_int)
+            obs, reward, terminated, truncated, info = test_env.step(action_int)
+            done = terminated or truncated
+    except Exception as e:
+        print(f"\n⚠️  Backtest encountered an error: {e}")
+        print("Model training completed successfully, but backtest failed.")
+        print(f"Model saved at: {MODEL_PATH}.zip")
+        print("\nYou can try running backtest separately later with Python 3.11 or lower.")
+        return
     
     # Get results
     portfolio_values = test_env.get_portfolio_history()

@@ -9,7 +9,6 @@ yfinance>=0.2.0
 
 # Technical Indicators
 ta>=0.10.0
-pandas-ta>=0.3.14b0
 
 # Reinforcement Learning
 gymnasium>=0.28.0

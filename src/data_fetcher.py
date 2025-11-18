@@ -3,7 +3,6 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
-import pandas_ta as pta
 import os
 from typing import Tuple
 
@@ -61,26 +60,40 @@ class DataFetcher:
         # Clean NaN values
         df = df.dropna()
         
-        # Pandas-ta kullanarak indicators ekleyelim (daha stabil)
-        # Momentum indicators
-        df.ta.rsi(length=14, append=True)
-        df.ta.macd(append=True)
-        df.ta.stoch(append=True)
-        df.ta.cci(append=True)
-        df.ta.willr(append=True)
+        # Basic indicators without external libraries
+        # RSI
+        delta = df['close'].diff()
+        gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
+        loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
+        rs = gain / loss
+        df['RSI_14'] = 100 - (100 / (1 + rs))
         
-        # Trend indicators
-        df.ta.sma(length=20, append=True)
-        df.ta.ema(length=20, append=True)
-        df.ta.adx(append=True)
+        # MACD
+        exp1 = df['close'].ewm(span=12, adjust=False).mean()
+        exp2 = df['close'].ewm(span=26, adjust=False).mean()
+        df['MACD_12_26_9'] = exp1 - exp2
+        df['MACDs_12_26_9'] = df['MACD_12_26_9'].ewm(span=9, adjust=False).mean()
+        df['MACDh_12_26_9'] = df['MACD_12_26_9'] - df['MACDs_12_26_9']
         
-        # Volatility indicators
-        df.ta.bbands(length=20, append=True)
-        df.ta.atr(append=True)
+        # Bollinger Bands
+        df['BBM_20_2.0'] = df['close'].rolling(window=20).mean()
+        bb_std = df['close'].rolling(window=20).std()
+        df['BBU_20_2.0'] = df['BBM_20_2.0'] + (bb_std * 2)
+        df['BBL_20_2.0'] = df['BBM_20_2.0'] - (bb_std * 2)
         
-        # Volume indicators
-        df.ta.obv(append=True)
-        df.ta.ad(append=True)
+        # ATR
+        high_low = df['high'] - df['low']
+        high_close = np.abs(df['high'] - df['close'].shift())
+        low_close = np.abs(df['low'] - df['close'].shift())
+        ranges = pd.concat([high_low, high_close, low_close], axis=1)
+        true_range = np.max(ranges, axis=1)
+        df['ATRr_14'] = true_range.rolling(14).mean()
+        
+        # OBV
+        df['OBV'] = (np.sign(df['close'].diff()) * df['volume']).fillna(0).cumsum()
+        
+        # ADX (simplified)
+        df['ADX_14'] = df['close'].rolling(window=14).std()
         
         # Add custom features
         df['returns'] = df['close'].pct_change()

@@ -12,21 +12,43 @@ Güçlü bir Reinforcement Learning tabanlı hisse senedi trading sistemi.
 
 ## 🚀 Hızlı Başlangıç
 
-```bash
-# 1. Bağımlılıkları yükle
+### ⚠️ Önce Python 3.11 Gerekli!
+
+Bu proje **Python 3.11** ile test edilmiştir. Python 3.13'te PyTorch uyumsuzluğu var.
+
+#### 🔧 Otomatik Kurulum (Windows PowerShell)
+
+```powershell
+# Tek komut ile tüm kurulum
+.\setup_python311.ps1
+```
+
+#### 📖 Manuel Kurulum
+
+```powershell
+# 1. Python 3.11.9 İndir ve Kur
+# https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe
+
+# 2. Sanal ortam oluştur
+py -3.11 -m venv venv311
+
+# 3. Sanal ortamı aktifleştir
+.\venv311\Scripts\Activate.ps1
+
+# 4. Bağımlılıkları yükle
 pip install -r requirements.txt
 
-# 2. Verileri toplu indir (100 hisse, 5 yıllık - İLK KEZ YAPILACAK!)
+# 5. Verileri indir (100 hisse, 5 yıllık - İLK KEZ YAPILACAK!)
 python download_data.py
 
-# 3. Model eğit (artık çok hızlı başlayacak)
+# 6. Model eğit
 python main.py
 
-# 4. Sonuçları görselleştir
+# 7. Sonuçları görselleştir
 python visualize_results.py
 ```
 
-> 💡 **İpucu**: İlk seferde `download_data.py` çalıştır. Böylece 100 hissenin verisi hazır olur ve her seferinde internet bağlantısı gerekmez!
+> 💡 **İpucu**: Detaylı kurulum için `PYTHON311_SETUP.md` dosyasına bak!
 
 ## 📁 Proje Yapısı
 
