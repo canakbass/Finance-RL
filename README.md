@@ -13,15 +13,20 @@ Güçlü bir Reinforcement Learning tabanlı hisse senedi trading sistemi.
 ## 🚀 Hızlı Başlangıç
 
 ```bash
-# Bağımlılıkları yükle
+# 1. Bağımlılıkları yükle
 pip install -r requirements.txt
 
-# Veri çek ve model eğit
+# 2. Verileri toplu indir (100 hisse, 5 yıllık - İLK KEZ YAPILACAK!)
+python download_data.py
+
+# 3. Model eğit (artık çok hızlı başlayacak)
 python main.py
 
-# Sonuçları görselleştir
+# 4. Sonuçları görselleştir
 python visualize_results.py
 ```
+
+> 💡 **İpucu**: İlk seferde `download_data.py` çalıştır. Böylece 100 hissenin verisi hazır olur ve her seferinde internet bağlantısı gerekmez!
 
 ## 📁 Proje Yapısı
 
