@@ -192,7 +192,7 @@ def print_results(metrics):
     print("\n" + "="*80 + "\n")
 
 
-def visualize_results(results, metrics):
+def visualize_results(results, metrics, test_data):
     """Create visualization plots"""
     
     print("📊 Creating visualizations...")
@@ -201,29 +201,70 @@ def visualize_results(results, metrics):
     buy_hold_values = metrics['buy_hold']['portfolio_values']
     dates = results['dates']
     allocations_history = results['allocations_history']
+    actions_history = results['actions_history']
     
     # Create figure
-    fig = plt.figure(figsize=(20, 12))
-    gs = fig.add_gridspec(4, 3, hspace=0.3, wspace=0.3)
+    fig = plt.figure(figsize=(20, 16))
+    gs = fig.add_gridspec(5, 3, hspace=0.35, wspace=0.3)
     
-    # 1. Portfolio Value Comparison (Large top panel)
+    # 1. Portfolio Value Comparison (Large top panel) - ENHANCED WITH BUY/SELL SIGNALS
     ax1 = fig.add_subplot(gs[0:2, :])
     ax1.plot(dates, portfolio_values[1:], label=f'RL Model ({metrics["model"]["total_return"]:+.2f}%)', 
              linewidth=2.5, color='#06D6A0')
-    ax1.plot(dates, buy_hold_values[1:], label=f'Buy & Hold ({metrics["buy_hold"]["avg_return"]:+.2f}%)', 
+    
+    # Add min/max buy-hold
+    best_stock = max(metrics['buy_hold']['individual_returns'].items(), key=lambda x: x[1])
+    worst_stock = min(metrics['buy_hold']['individual_returns'].items(), key=lambda x: x[1])
+    
+    # Calculate best and worst stock portfolios
+    best_portfolio = [INITIAL_BALANCE]
+    worst_portfolio = [INITIAL_BALANCE]
+    for i in range(len(dates)):
+        price_idx = LOOKBACK_WINDOW + i
+        # Best stock
+        initial_price_best = test_data[best_stock[0]].iloc[LOOKBACK_WINDOW]['Close']
+        current_price_best = test_data[best_stock[0]].iloc[price_idx]['Close']
+        best_portfolio.append(INITIAL_BALANCE * (current_price_best / initial_price_best))
+        # Worst stock
+        initial_price_worst = test_data[worst_stock[0]].iloc[LOOKBACK_WINDOW]['Close']
+        current_price_worst = test_data[worst_stock[0]].iloc[price_idx]['Close']
+        worst_portfolio.append(INITIAL_BALANCE * (current_price_worst / initial_price_worst))
+    
+    ax1.plot(dates, buy_hold_values[1:], label=f'Buy & Hold Avg ({metrics["buy_hold"]["avg_return"]:+.2f}%)', 
              linewidth=2.5, color='#FF6B35', linestyle='--')
+    ax1.plot(dates, best_portfolio[1:], label=f'Best Stock ({best_stock[0]}: {best_stock[1]:+.2f}%)', 
+             linewidth=2, color='gold', linestyle='-.', alpha=0.8)
+    ax1.plot(dates, worst_portfolio[1:], label=f'Worst Stock ({worst_stock[0]}: {worst_stock[1]:+.2f}%)', 
+             linewidth=2, color='red', linestyle='-.', alpha=0.8)
     ax1.axhline(y=INITIAL_BALANCE, color='gray', linestyle=':', alpha=0.5, linewidth=2)
     
-    # Highlight outperformance
-    if metrics["model"]["total_return"] > metrics["buy_hold"]["avg_return"]:
-        ax1.fill_between(dates, buy_hold_values[1:], portfolio_values[1:], 
-                         where=(portfolio_values[1:] >= buy_hold_values[1:]), 
-                         alpha=0.2, color='green', label='RL Advantage')
+    # Add buy/sell signals based on action changes
+    strategy_names = ['EQUAL', 'TECH', 'CONSV', 'MOM', 'CASH', 'AGG']
+    action_changes = []
+    for i in range(1, len(actions_history)):
+        if actions_history[i] != actions_history[i-1]:
+            action_changes.append((i, actions_history[i]))
     
-    ax1.set_title('💰 Portfolio Performance: RL vs Buy & Hold', fontsize=16, fontweight='bold', pad=15)
+    # Mark strategy changes as buy/sell signals
+    for change_idx, new_action in action_changes:
+        if change_idx < len(dates):
+            # Buy signal (going more aggressive: TECH, MOM, AGG)
+            if new_action in [1, 3, 5]:  # TECH_HEAVY, MOMENTUM_TOP2, AGGRESSIVE_WINNER
+                ax1.scatter(dates[change_idx], portfolio_values[change_idx+1], 
+                           marker='^', color='green', s=100, alpha=0.6, zorder=5)
+            # Sell signal (going defensive: CONSV, CASH)
+            elif new_action in [2, 4]:  # CONSERVATIVE, CASH_HEAVY
+                ax1.scatter(dates[change_idx], portfolio_values[change_idx+1], 
+                           marker='v', color='red', s=100, alpha=0.6, zorder=5)
+    
+    # Add legend for buy/sell signals
+    ax1.scatter([], [], marker='^', color='green', s=100, alpha=0.6, label='Buy Signal (Aggressive)')
+    ax1.scatter([], [], marker='v', color='red', s=100, alpha=0.6, label='Sell Signal (Defensive)')
+    
+    ax1.set_title('💰 Portfolio Performance: RL vs Buy & Hold (Min/Max/Avg) + Buy/Sell Signals', fontsize=16, fontweight='bold', pad=15)
     ax1.set_xlabel('Date', fontsize=12)
     ax1.set_ylabel('Portfolio Value ($)', fontsize=12)
-    ax1.legend(loc='best', fontsize=11)
+    ax1.legend(loc='best', fontsize=9, ncol=3)
     ax1.grid(True, alpha=0.3)
     ax1.tick_params(axis='x', rotation=45)
     
@@ -243,39 +284,58 @@ def visualize_results(results, metrics):
     ax2.grid(True, alpha=0.3)
     ax2.tick_params(axis='x', rotation=45)
     
-    # 3. Returns Distribution
-    ax3 = fig.add_subplot(gs[3, 0])
-    daily_returns = np.diff(portfolio_values) / portfolio_values[:-1] * 100
-    ax3.hist(daily_returns, bins=50, alpha=0.7, color='steelblue', edgecolor='black')
-    ax3.axvline(x=0, color='red', linestyle='--', linewidth=2)
-    ax3.axvline(daily_returns.mean(), color='green', linestyle='--', linewidth=2, 
-                label=f'Mean: {daily_returns.mean():.3f}%')
-    ax3.set_title('📊 Daily Returns Distribution', fontsize=12, fontweight='bold')
-    ax3.set_xlabel('Return (%)', fontsize=10)
-    ax3.set_ylabel('Frequency', fontsize=10)
-    ax3.legend(fontsize=9)
-    ax3.grid(True, alpha=0.3)
+    # 3. Strategy Usage Over Time
+    ax3 = fig.add_subplot(gs[3, :])
+    strategy_names = ['EQUAL', 'TECH', 'CONSV', 'MOM', 'CASH', 'AGG']
+    strategy_colors = ['#E63946', '#F1FAEE', '#A8DADC', '#457B9D', '#1D3557', '#FFB703']
     
-    # 4. Average Allocation Pie Chart
-    ax4 = fig.add_subplot(gs[3, 1])
+    # Count strategy usage
+    for i, strategy_name in enumerate(strategy_names):
+        strategy_mask = (actions_history == i).astype(int)
+        ax3.fill_between(range(len(strategy_mask)), i, i+1, where=strategy_mask, 
+                        alpha=0.7, color=strategy_colors[i], step='mid', label=strategy_name)
+    
+    ax3.set_title('🎯 Strategy Selection Over Time (Buy/Sell Decisions)', fontsize=14, fontweight='bold')
+    ax3.set_xlabel('Trading Days', fontsize=12)
+    ax3.set_ylabel('Active Strategy', fontsize=12)
+    ax3.set_yticks(range(len(strategy_names)))
+    ax3.set_yticklabels(strategy_names)
+    ax3.legend(loc='upper right', fontsize=9, ncol=6)
+    ax3.grid(True, alpha=0.3, axis='x')
+    
+    # 4. Returns Distribution
+    ax4 = fig.add_subplot(gs[4, 0])
+    daily_returns = np.diff(portfolio_values) / portfolio_values[:-1] * 100
+    ax4.hist(daily_returns, bins=50, alpha=0.7, color='steelblue', edgecolor='black')
+    ax4.axvline(x=0, color='red', linestyle='--', linewidth=2)
+    ax4.axvline(daily_returns.mean(), color='green', linestyle='--', linewidth=2, 
+                label=f'Mean: {daily_returns.mean():.3f}%')
+    ax4.set_title('📊 Daily Returns Distribution', fontsize=12, fontweight='bold')
+    ax4.set_xlabel('Return (%)', fontsize=10)
+    ax4.set_ylabel('Frequency', fontsize=10)
+    ax4.legend(fontsize=9)
+    ax4.grid(True, alpha=0.3)
+    
+    # 5. Average Allocation Pie Chart
+    ax5 = fig.add_subplot(gs[4, 1])
     avg_allocs = [metrics['allocations']['average'][s] for s in STOCKS]
     avg_allocs.append(metrics['allocations']['cash_avg'])
     labels = STOCKS + ['Cash']
     
-    wedges, texts, autotexts = ax4.pie(avg_allocs, labels=labels, autopct='%1.1f%%',
+    wedges, texts, autotexts = ax5.pie(avg_allocs, labels=labels, autopct='%1.1f%%',
                                         colors=colors, startangle=90)
-    ax4.set_title('🎯 Average Allocation', fontsize=12, fontweight='bold')
+    ax5.set_title('🎯 Average Allocation', fontsize=12, fontweight='bold')
     
-    # 5. Drawdown
-    ax5 = fig.add_subplot(gs[3, 2])
+    # 6. Drawdown
+    ax6 = fig.add_subplot(gs[4, 2])
     cummax = np.maximum.accumulate(portfolio_values)
     drawdown = (portfolio_values - cummax) / cummax * 100
-    ax5.fill_between(range(len(drawdown)), 0, drawdown, alpha=0.5, color='red')
-    ax5.plot(drawdown, color='darkred', linewidth=2)
-    ax5.set_title(f'📉 Drawdown (Max: {drawdown.min():.2f}%)', fontsize=12, fontweight='bold')
-    ax5.set_xlabel('Days', fontsize=10)
-    ax5.set_ylabel('Drawdown (%)', fontsize=10)
-    ax5.grid(True, alpha=0.3)
+    ax6.fill_between(range(len(drawdown)), 0, drawdown, alpha=0.5, color='red')
+    ax6.plot(drawdown, color='darkred', linewidth=2)
+    ax6.set_title(f'📉 Drawdown (Max: {drawdown.min():.2f}%)', fontsize=12, fontweight='bold')
+    ax6.set_xlabel('Days', fontsize=10)
+    ax6.set_ylabel('Drawdown (%)', fontsize=10)
+    ax6.grid(True, alpha=0.3)
     
     # Main title
     plt.suptitle(f'🤖 Multi-Stock RL Portfolio Analysis | {len(STOCKS)} Stocks | {len(dates)} Days', 
@@ -324,7 +384,7 @@ def main():
     print_results(metrics)
     
     # Visualize
-    visualize_results(results, metrics)
+    visualize_results(results, metrics, test_data)
     
     print("\n✅ Backtest complete!\n")
 
