@@ -146,7 +146,8 @@ class MomentumScanner:
             
             try:
                 df = pd.read_csv(csv_file)
-                df['Date'] = pd.to_datetime(df['Date'], utc=True).dt.tz_localize(None)  # Parse with UTC then remove
+                df['Date'] = pd.to_datetime(df['Date'], utc=True).dt.tz_localize(None)
+                df['Date'] = df['Date'].dt.normalize()  # Set time to 00:00:00
                 df = df.sort_values('Date').reset_index(drop=True)
                 
                 # Rename columns for consistency
@@ -215,48 +216,70 @@ class MomentumScanner:
             score = 0.0
             reasons = []
             
-            # MOMENTUM SCORE (max 40 points)
-            if momentum_combined > 0.05:  # >5% growth
-                momentum_score = min(40, momentum_combined * 200)
-                score += momentum_score
-                reasons.append(f"Strong momentum ({momentum_combined:.1%})")
-            elif momentum_combined > 0.02:  # >2% growth
-                momentum_score = momentum_combined * 100
-                score += momentum_score
-                reasons.append(f"Positive momentum ({momentum_combined:.1%})")
-            elif momentum_combined < -0.02:  # <-2% decline
-                score -= 20
-                reasons.append(f"Negative momentum ({momentum_combined:.1%})")
+            # 1. TREND CONSISTENCY (40 points) - En önemli!
+            # Sadece momentum değil, SÜREKLI yükseliş
+            momentum_trend = []
+            for lookback in [1, 3, 5, 10]:
+                if len(prices) >= lookback + 1:
+                    ret = (prices.iloc[-1] / prices.iloc[-(lookback+1)] - 1)
+                    momentum_trend.append(ret)
             
-            # VOLUME SPIKE SCORE (max 25 points)
-            if volume_spike > 2.0:  # 2x average volume
+            # Tüm periyotlarda pozitif mi? (consistency)
+            if len(momentum_trend) >= 3:
+                all_positive = all(m > 0 for m in momentum_trend)
+                accelerating = momentum_trend[0] > momentum_trend[-1]  # Son günler daha hızlı
+                
+                if all_positive:
+                    consistency_score = min(40, sum(momentum_trend) * 100)
+                    score += consistency_score
+                    
+                    if accelerating:
+                        score += 10  # Bonus: ivme artıyor
+                        reasons.append(f"🚀 Accelerating trend ({momentum_combined:.1%})")
+                    else:
+                        reasons.append(f"Consistent uptrend ({momentum_combined:.1%})")
+                elif momentum_combined > 0.02:
+                    score += momentum_combined * 100
+                    reasons.append(f"Positive momentum ({momentum_combined:.1%})")
+                else:
+                    score -= 20
+                    reasons.append(f"⚠️ Inconsistent trend")
+            
+            # 2. VOLUME CONFIRMATION (25 points)
+            # Hacim artıyorsa, büyük oyuncular giriyor
+            if volume_spike > 2.0:
                 volume_score = min(25, (volume_spike - 1) * 10)
                 score += volume_score
-                reasons.append(f"Volume spike ({volume_spike:.1f}x)")
+                reasons.append(f"📈 Volume spike ({volume_spike:.1f}x)")
             elif volume_spike > 1.3:
                 score += 10
                 reasons.append(f"High volume ({volume_spike:.1f}x)")
+            elif volume_spike < 0.8:
+                score -= 10  # Düşük hacim kötü
+                reasons.append(f"⚠️ Low volume")
             
-            # BREAKOUT SCORE (max 20 points)
+            # 3. BREAKOUT (20 points)
             if breakout:
                 score += 20
-                reasons.append("🚀 BREAKOUT!")
+                reasons.append("🎯 Breakout!")
             
-            # RSI SCORE (max 10 points)
-            if 40 < rsi < 65:  # Sweet spot
+            # 4. RSI - OPTIMAL ZONE (10 points)
+            if 40 < rsi < 70:
                 score += 10
                 reasons.append(f"RSI optimal ({rsi:.0f})")
-            elif rsi < 35:  # Oversold (opportunity)
-                score += 5
+            elif rsi < 30:
+                score += 5  # Oversold, potansiyel fırsat
                 reasons.append(f"Oversold ({rsi:.0f})")
-            elif rsi > 75:  # Overbought (danger)
-                score -= 15
+            elif rsi > 80:
+                score -= 20  # Aşırı alım, tehlikeli!
+                reasons.append(f"⛔ Extreme overbought ({rsi:.0f})")
+            elif rsi > 70:
+                score -= 10
                 reasons.append(f"⚠️ Overbought ({rsi:.0f})")
             
-            # MACD SCORE (max 5 points)
+            # 5. MACD (5 points)
             if macd_bullish:
                 score += 5
-                reasons.append("MACD bullish")
             else:
                 score -= 5
             
@@ -315,20 +338,24 @@ class MomentumPortfolio:
     
     def __init__(self, 
                  initial_cash: float = 10000,
-                 min_signal_score: float = 20.0,
-                 stop_loss_pct: float = 0.08):
+                 min_signal_score: float = 50.0,
+                 stop_loss_pct: float = 0.15,
+                 trailing_stop_pct: float = 0.10):
         """
         Args:
             initial_cash: Starting capital
-            min_signal_score: Minimum signal score to enter position
-            stop_loss_pct: Stop loss percentage (e.g., 0.08 = 8%)
+            min_signal_score: Minimum signal score to enter position (HIGHER = better signals only)
+            stop_loss_pct: Stop loss percentage (e.g., 0.15 = 15%)
+            trailing_stop_pct: Trailing stop from peak (e.g., 0.10 = 10%)
         """
         self.initial_cash = initial_cash
         self.cash = initial_cash
         self.min_signal_score = min_signal_score
         self.stop_loss_pct = stop_loss_pct
+        self.trailing_stop_pct = trailing_stop_pct
         
         self.position: Optional[Position] = None
+        self.position_peak_price: float = 0.0
         self.history = []
         
         # Track performance
@@ -356,22 +383,29 @@ class MomentumPortfolio:
         if not self.position:
             return False, ""
         
-        # 1. STOP LOSS
-        loss = (current_price - self.position.entry_price) / self.position.entry_price
-        if loss < -self.stop_loss_pct:
-            return True, f"Stop loss triggered ({loss:.1%})"
+        # Update peak price
+        if current_price > self.position_peak_price:
+            self.position_peak_price = current_price
         
-        # 2. SIGNAL WEAKENED
-        if current_signal.score < 5:  # Very weak signal
-            return True, f"Signal weakened (score={current_signal.score:.1f})"
+        profit = (current_price - self.position.entry_price) / self.position.entry_price
+        drawdown_from_peak = (current_price - self.position_peak_price) / self.position_peak_price
         
-        # 3. OVERBOUGHT + NEGATIVE MOMENTUM
-        if current_signal.rsi > 75 and current_signal.momentum < 0:
-            return True, f"Overbought + negative momentum (RSI={current_signal.rsi:.0f})"
+        # 1. HARD STOP LOSS (wider)
+        if profit < -self.stop_loss_pct:
+            return True, f"Stop loss ({profit:.1%})"
         
-        # 4. STRONG NEGATIVE MOMENTUM
-        if current_signal.momentum < -0.05:  # -5% drop
-            return True, f"Strong negative momentum ({current_signal.momentum:.1%})"
+        # 2. TRAILING STOP (protect profits)
+        if profit > 0.05:  # At least 5% profit
+            if drawdown_from_peak < -self.trailing_stop_pct:
+                return True, f"Trailing stop (profit: {profit:.1%})"
+        
+        # 3. EXTREME OVERBOUGHT + REVERSAL
+        if current_signal.rsi > 85 and current_signal.momentum < -0.02:
+            return True, f"Overbought reversal"
+        
+        # 4. MAJOR TREND REVERSAL
+        if current_signal.momentum < -0.08:
+            return True, f"Major reversal ({current_signal.momentum:.1%})"
         
         return False, ""
     
@@ -456,6 +490,9 @@ class MomentumPortfolio:
                         shares=shares,
                         entry_signal=best_signal
                     )
+                    
+                    # Reset peak price
+                    self.position_peak_price = entry_price
                     
                     self.cash = 0
                     
@@ -736,8 +773,9 @@ if __name__ == "__main__":
     
     portfolio = MomentumPortfolio(
         initial_cash=10000,
-        min_signal_score=20.0,  # Minimum score to enter
-        stop_loss_pct=0.08      # 8% stop loss
+        min_signal_score=50.0,   # Higher threshold = only best signals
+        stop_loss_pct=0.15,      # 15% stop loss (wider)
+        trailing_stop_pct=0.10   # 10% trailing stop
     )
     
     backtest = MomentumBacktest(scanner, portfolio)
@@ -761,4 +799,4 @@ if __name__ == "__main__":
     # Plot results
     plot_results(history, scanner, "2022-01-01", "2024-12-31")
     
-    print("✅ Bac
+    print("✅ Backtest complete!\n")

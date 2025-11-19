@@ -16,12 +16,12 @@ import time
 
 
 class PredictionProgressCallback(BaseCallback):
-    """
-    Custom callback for logging training progress with prediction metrics
-    """
-    def __init__(self, check_freq: int = 10000, verbose: int = 1):
+    """Custom callback for logging training progress with prediction metrics"""
+
+    def __init__(self, check_freq: int = 10000, total_timesteps: int = TOTAL_TIMESTEPS, verbose: int = 1):
         super().__init__(verbose)
         self.check_freq = check_freq
+        self.total_timesteps = total_timesteps
         self.start_time = time.time()
         self.best_mae = float('inf')
         self.best_directional_acc = 0.0
@@ -29,12 +29,13 @@ class PredictionProgressCallback(BaseCallback):
     def _on_step(self) -> bool:
         if self.n_calls % self.check_freq == 0:
             elapsed = time.time() - self.start_time
-            steps_per_sec = self.n_calls / elapsed
-            remaining_steps = TOTAL_TIMESTEPS - self.n_calls
+            steps_per_sec = self.n_calls / elapsed if elapsed > 0 else 0
+            remaining_steps = max(self.total_timesteps - self.n_calls, 0)
             eta_seconds = remaining_steps / steps_per_sec if steps_per_sec > 0 else 0
             
             print(f"\n{'='*80}")
-            print(f"📊 Progress: {self.n_calls:,} / {TOTAL_TIMESTEPS:,} steps ({self.n_calls/TOTAL_TIMESTEPS*100:.1f}%)")
+            percent = (self.n_calls / self.total_timesteps * 100) if self.total_timesteps else 0
+            print(f"📊 Progress: {self.n_calls:,} / {self.total_timesteps:,} steps ({percent:.1f}%)")
             print(f"⏱️  Elapsed: {elapsed/60:.1f}m | ETA: {eta_seconds/60:.1f}m | Speed: {steps_per_sec:.1f} steps/sec")
             
             # Get prediction metrics from environment
@@ -87,6 +88,10 @@ def create_environment(stock_data, is_training=True):
         transaction_fee=TRANSACTION_FEE,
         prediction_weight=PREDICTION_WEIGHT,
         inflation_rate=INFLATION_RATE,
+        relative_reward_weight=RELATIVE_REWARD_WEIGHT,
+        relative_reward_clip=RELATIVE_REWARD_CLIP,
+        max_allocation_per_stock=MAX_ALLOCATION_PER_STOCK,
+        market_regime_window=MARKET_REGIME_WINDOW,
     )
     
     return env
@@ -181,11 +186,13 @@ def main():
     
     print(f"   ✅ Model initialized on device: {model.device}")
     
+    total_timesteps = int(os.environ.get("TRAIN_TOTAL_TIMESTEPS", TOTAL_TIMESTEPS))
+
     # Step 5: Setup callbacks
     print("\nStep 5: Setting up callbacks...")
     
     # Progress callback
-    progress_callback = PredictionProgressCallback(check_freq=10000)
+    progress_callback = PredictionProgressCallback(check_freq=10000, total_timesteps=total_timesteps)
     
     # Checkpoint callback (save every 100K steps)
     os.makedirs("models/checkpoints", exist_ok=True)
@@ -201,7 +208,7 @@ def main():
     print("\n" + "="*80)
     print("🎓 STARTING TRAINING")
     print("="*80)
-    print(f"   Total Timesteps: {TOTAL_TIMESTEPS:,}")
+    print(f"   Total Timesteps: {total_timesteps:,}")
     print(f"   Learning Rate: {LEARNING_RATE}")
     print(f"   Batch Size: {BATCH_SIZE}")
     print(f"   Device: {DEVICE}")
@@ -212,7 +219,7 @@ def main():
     
     try:
         model.learn(
-            total_timesteps=TOTAL_TIMESTEPS,
+            total_timesteps=total_timesteps,
             callback=callbacks,
             progress_bar=True
         )
@@ -304,7 +311,7 @@ def main():
         print(f"   (But check prediction metrics - high accuracy with low profit means conservative strategy)")
     
     print(f"\n⏱️  Total Training Time: {training_time/60:.1f} minutes")
-    print(f"🎯 Steps per second: {TOTAL_TIMESTEPS/training_time:.1f}")
+    print(f"🎯 Steps per second: {total_timesteps/training_time:.1f}")
     
     print("\n" + "="*80)
     print("✅ TRAINING COMPLETE!")

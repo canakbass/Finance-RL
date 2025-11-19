@@ -15,6 +15,21 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from datetime import datetime
 
+TRADE_LOG_DIR = Path("logs/predictions")
+
+
+def save_trade_log(trade_log):
+    """Persist trade log to CSV for deeper analysis."""
+
+    if not trade_log:
+        return None
+
+    TRADE_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    save_path = TRADE_LOG_DIR / f"trade_log_prediction_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    trade_df = pd.DataFrame(trade_log)
+    trade_df.to_csv(save_path, index=False)
+    return save_path
+
 
 def run_backtest(model, test_data):
     """Run backtest on test data with prediction tracking"""
@@ -48,6 +63,8 @@ def run_backtest(model, test_data):
     # Get dates from test data
     sample_symbol = STOCKS[0]
     test_dates = test_data[sample_symbol].index[LOOKBACK_WINDOW:]
+    trade_log = []
+    prev_shares = {symbol: 0.0 for symbol in STOCKS}
     
     step = 0
     while not done:
@@ -67,7 +84,36 @@ def run_backtest(model, test_data):
             predictions_history.append(info['predictions'])
             actual_returns_history.append(info['actual_returns'])
         
-        dates.append(test_dates[step])
+        current_date = test_dates[step]
+        dates.append(current_date)
+        trade_date = pd.Timestamp(current_date).to_pydatetime().replace(tzinfo=None)
+
+        # Track buy/sell actions per stock for transparency
+        shares_snapshot = info.get('shares', {})
+        price_idx = LOOKBACK_WINDOW + step
+        trade_prices = {
+            symbol: test_data[symbol].iloc[price_idx]['Close']
+            for symbol in STOCKS
+        }
+
+        for symbol in STOCKS:
+            previous = prev_shares.get(symbol, 0.0)
+            current = shares_snapshot.get(symbol, 0.0)
+            delta_shares = current - previous
+            if abs(delta_shares) > 1e-6:
+                price = trade_prices[symbol]
+                trade_log.append({
+                    'date': trade_date,
+                    'symbol': symbol,
+                    'action': 'BUY' if delta_shares > 0 else 'SELL',
+                    'shares': abs(delta_shares),
+                    'price': price,
+                    'trade_value': abs(delta_shares) * price,
+                    'cash_after': info['cash'],
+                    'portfolio_value': info['portfolio_value'],
+                })
+
+        prev_shares = shares_snapshot.copy()
         step += 1
     
     print(f"✅ Backtest complete: {len(portfolio_values)} steps")
@@ -79,6 +125,7 @@ def run_backtest(model, test_data):
         'predictions_history': np.array(predictions_history) if predictions_history else np.array([]),
         'actual_returns_history': np.array(actual_returns_history) if actual_returns_history else np.array([]),
         'dates': dates,
+        'trade_log': trade_log,
     }
 
 
@@ -130,11 +177,30 @@ def calculate_metrics(results, test_data):
     
     # Buy & Hold baseline
     buy_hold_returns = {}
+    sample_symbol = STOCKS[0]
+    start_date = test_data[sample_symbol].index[LOOKBACK_WINDOW]
+    end_date = test_data[sample_symbol].index[-1]
     for symbol in STOCKS:
         initial_price = test_data[symbol].iloc[LOOKBACK_WINDOW]['Close']
         final_price = test_data[symbol].iloc[-1]['Close']
         bh_return = (final_price / initial_price - 1) * 100
         buy_hold_returns[symbol] = bh_return
+
+    best_symbol = max(buy_hold_returns, key=buy_hold_returns.get)
+    worst_symbol = min(buy_hold_returns, key=buy_hold_returns.get)
+
+    buy_hold_best = {
+        'symbol': best_symbol,
+        'return_pct': buy_hold_returns[best_symbol],
+        'start_price': test_data[best_symbol].iloc[LOOKBACK_WINDOW]['Close'],
+        'end_price': test_data[best_symbol].iloc[-1]['Close'],
+    }
+    buy_hold_worst = {
+        'symbol': worst_symbol,
+        'return_pct': buy_hold_returns[worst_symbol],
+        'start_price': test_data[worst_symbol].iloc[LOOKBACK_WINDOW]['Close'],
+        'end_price': test_data[worst_symbol].iloc[-1]['Close'],
+    }
     
     avg_buy_hold = np.mean(list(buy_hold_returns.values()))
     
@@ -178,6 +244,10 @@ def calculate_metrics(results, test_data):
             'individual_returns': buy_hold_returns,
             'avg_return': avg_buy_hold,
             'portfolio_values': buy_hold_portfolio,
+            'best_performer': buy_hold_best,
+            'worst_performer': buy_hold_worst,
+            'start_date': start_date,
+            'end_date': end_date,
         },
         'allocations': {
             'average': {symbol: avg_allocations[i] for i, symbol in enumerate(STOCKS)},
@@ -188,7 +258,7 @@ def calculate_metrics(results, test_data):
     return metrics
 
 
-def print_results(metrics):
+def print_results(metrics, trade_log=None, trade_log_path=None):
     """Print backtest results with prediction metrics"""
     
     print("\n" + "="*80)
@@ -220,6 +290,32 @@ def print_results(metrics):
     for symbol, bh_return in buy_hold_metrics['individual_returns'].items():
         print(f"   {symbol}: {bh_return:+.2f}%")
     print(f"   Average: {buy_hold_metrics['avg_return']:+.2f}%")
+
+    best = buy_hold_metrics.get('best_performer')
+    worst = buy_hold_metrics.get('worst_performer')
+    if best and worst:
+        print(f"\n🏛 BUY & HOLD LEADERBOARD:")
+        table_rows = [
+            {
+                'Segment': '🚀 Highest Growth',
+                'Symbol': best['symbol'],
+                'Start Price': f"${best['start_price']:,.2f}",
+                'End Price': f"${best['end_price']:,.2f}",
+                'Return %': f"{best['return_pct']:+.2f}%",
+            },
+            {
+                'Segment': '🛑 Lowest Growth',
+                'Symbol': worst['symbol'],
+                'Start Price': f"${worst['start_price']:,.2f}",
+                'End Price': f"${worst['end_price']:,.2f}",
+                'Return %': f"{worst['return_pct']:+.2f}%",
+            },
+        ]
+        leaderboard_df = pd.DataFrame(table_rows)
+        print(leaderboard_df.to_string(index=False))
+        start_date = pd.Timestamp(buy_hold_metrics['start_date']).date()
+        end_date = pd.Timestamp(buy_hold_metrics['end_date']).date()
+        print(f"   Period: {start_date} → {end_date}")
     
     diff = model_metrics['total_return'] - buy_hold_metrics['avg_return']
     print(f"\n📈 COMPARISON:")
@@ -244,11 +340,28 @@ def print_results(metrics):
         print(f"   {symbol}: {alloc*100:.1f}%")
     print(f"   Cash: {metrics['allocations']['cash_avg']*100:.1f}%")
     
+    if trade_log:
+        trades_df = pd.DataFrame(trade_log)
+        trades_df['date'] = pd.to_datetime(trades_df['date']).dt.strftime('%Y-%m-%d')
+        trades_df['shares'] = trades_df['shares'].map(lambda x: f"{x:.4f}")
+        trades_df['price'] = trades_df['price'].map(lambda x: f"${x:,.2f}")
+        trades_df['trade_value'] = trades_df['trade_value'].map(lambda x: f"${x:,.2f}")
+        trades_df['cash_after'] = trades_df['cash_after'].map(lambda x: f"${x:,.2f}")
+        trades_df['portfolio_value'] = trades_df['portfolio_value'].map(lambda x: f"${x:,.2f}")
+
+        max_rows = 40
+        print(f"\n📝 TRADE LOG (Buy/Sell Actions, first {min(max_rows, len(trades_df))} rows):")
+        print(trades_df.head(max_rows)[['date', 'symbol', 'action', 'shares', 'price', 'trade_value', 'cash_after', 'portfolio_value']].to_string(index=False))
+        if len(trades_df) > max_rows:
+            print(f"   ... {len(trades_df) - max_rows} more trades available in CSV")
+        if trade_log_path:
+            print(f"   Full trade log saved to: {trade_log_path}")
+
     print("\n" + "="*80 + "\n")
 
 
-def visualize_results(results, metrics, test_data):
-    """Create enhanced visualization plots with prediction analysis"""
+def visualize_results(results, metrics, test_data, trade_log=None):
+    """Create enhanced visualization plots with prediction analysis."""
     
     print("📊 Creating visualizations...")
     
@@ -258,6 +371,7 @@ def visualize_results(results, metrics, test_data):
     allocations_history = results['allocations_history']
     predictions = results['predictions_history']
     actuals = results['actual_returns_history']
+    trade_df = pd.DataFrame(trade_log) if trade_log else None
     
     # Create figure
     fig = plt.figure(figsize=(24, 18))
@@ -270,6 +384,83 @@ def visualize_results(results, metrics, test_data):
     ax1.plot(dates, buy_hold_values[1:], label=f'Buy & Hold ({metrics["buy_hold"]["avg_return"]:+.2f}%)', 
              linewidth=2.5, color='#FF6B35', linestyle='--')
     ax1.axhline(y=INITIAL_BALANCE, color='gray', linestyle=':', alpha=0.5, linewidth=2)
+
+    # Annotate buy-hold leader and laggard directly on the chart for quick reference.
+    best = metrics['buy_hold'].get('best_performer')
+    worst = metrics['buy_hold'].get('worst_performer')
+    if best and worst:
+        leaderboard_text = (
+            f"🚀 {best['symbol']} best: {best['return_pct']:+.1f}%\n"
+            f"🛑 {worst['symbol']} worst: {worst['return_pct']:+.1f}%"
+        )
+        ax1.text(
+            0.015,
+            0.98,
+            leaderboard_text,
+            transform=ax1.transAxes,
+            fontsize=11,
+            verticalalignment='top',
+            bbox=dict(boxstyle='round', facecolor='white', alpha=0.8)
+        )
+
+    # Overlay trade markers to show where the policy was buying/selling.
+    if trade_df is not None and not trade_df.empty:
+        trade_df['date'] = pd.to_datetime(trade_df['date']).dt.normalize()
+        trade_df['trade_value'] = trade_df['trade_value'].astype(float)
+        grouped = trade_df.groupby(['date', 'action'])['trade_value'].sum().reset_index()
+        date_lookup = {pd.Timestamp(d).normalize(): i for i, d in enumerate(dates)}
+        max_trade_value = grouped['trade_value'].max()
+        buy_handle = sell_handle = None
+        for _, row in grouped.iterrows():
+            idx = date_lookup.get(row['date'])
+            if idx is None or idx >= len(portfolio_values) - 1:
+                continue
+            x = dates[idx]
+            y = portfolio_values[idx + 1]
+            size = 40 + (row['trade_value'] / max_trade_value) * 160 if max_trade_value > 0 else 60
+            action = str(row['action']).upper()
+            if action == 'BUY':
+                buy_handle = ax1.scatter(
+                    x,
+                    y,
+                    marker='^',
+                    color='#1ABC9C',
+                    s=size,
+                    alpha=0.8,
+                    edgecolors='#0B5345',
+                    linewidths=0.8,
+                    zorder=6,
+                )
+            else:
+                sell_handle = ax1.scatter(
+                    x,
+                    y,
+                    marker='v',
+                    color='#C0392B',
+                    s=size,
+                    alpha=0.8,
+                    edgecolors='#641E16',
+                    linewidths=0.8,
+                    zorder=6,
+                )
+        # Add legend entries for buy/sell markers without duplicating existing labels.
+        custom_handles = []
+        custom_labels = []
+        if buy_handle is not None:
+            custom_handles.append(buy_handle)
+            custom_labels.append('Policy BUY (size ∝ $)')
+        if sell_handle is not None:
+            custom_handles.append(sell_handle)
+            custom_labels.append('Policy SELL (size ∝ $)')
+
+        base_handles, base_labels = ax1.get_legend_handles_labels()
+        if custom_handles:
+            ax1.legend(base_handles + custom_handles, base_labels + custom_labels,
+                       loc='best', fontsize=10)
+        else:
+            ax1.legend(loc='best', fontsize=10)
+    else:
+        ax1.legend(loc='best', fontsize=10)
     
     # Highlight crash periods
     if len(predictions) > 0:
@@ -284,7 +475,6 @@ def visualize_results(results, metrics, test_data):
                   fontsize=16, fontweight='bold', pad=15)
     ax1.set_xlabel('Date', fontsize=12)
     ax1.set_ylabel('Portfolio Value ($)', fontsize=12)
-    ax1.legend(loc='best', fontsize=10)
     ax1.grid(True, alpha=0.3)
     ax1.tick_params(axis='x', rotation=45)
     
@@ -422,11 +612,12 @@ def main():
     # Calculate metrics
     metrics = calculate_metrics(results, test_data)
     
-    # Print results
-    print_results(metrics)
+    # Save and print results
+    trade_log_path = save_trade_log(results['trade_log'])
+    print_results(metrics, trade_log=results['trade_log'], trade_log_path=trade_log_path)
     
     # Visualize
-    visualize_results(results, metrics, test_data)
+    visualize_results(results, metrics, test_data, trade_log=results['trade_log'])
     
     print("\n✅ Backtest complete!\n")
 

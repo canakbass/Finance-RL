@@ -19,9 +19,10 @@ import time
 class FastProgressCallback(BaseCallback):
     """Fast callback with prediction metrics"""
     
-    def __init__(self, check_freq: int = 10000):
+    def __init__(self, check_freq: int = 10000, total_timesteps: int = TOTAL_TIMESTEPS):
         super().__init__()
         self.check_freq = check_freq
+        self.total_timesteps = total_timesteps
         self.start_time = time.time()
         self.best_mae = float('inf')
         self.best_dir_acc = 0.0
@@ -30,7 +31,7 @@ class FastProgressCallback(BaseCallback):
         if self.n_calls % self.check_freq == 0:
             elapsed = time.time() - self.start_time
             steps_per_sec = self.n_calls / elapsed if elapsed > 0 else 0
-            remaining_steps = TOTAL_TIMESTEPS - self.n_calls
+            remaining_steps = max(self.total_timesteps - self.n_calls, 0)
             eta_seconds = remaining_steps / steps_per_sec if steps_per_sec > 0 else 0
             
             # Collect metrics from all environments
@@ -50,7 +51,8 @@ class FastProgressCallback(BaseCallback):
                 pass
             
             print(f"\n{'='*80}")
-            print(f"📊 {self.n_calls:,} / {TOTAL_TIMESTEPS:,} ({self.n_calls/TOTAL_TIMESTEPS*100:.1f}%)")
+            percent = (self.n_calls / self.total_timesteps * 100) if self.total_timesteps else 0
+            print(f"📊 {self.n_calls:,} / {self.total_timesteps:,} ({percent:.1f}%)")
             print(f"⏱️  {elapsed/60:.1f}m | ETA: {eta_seconds/60:.1f}m | {steps_per_sec:.0f} steps/sec")
             
             if mae_vals:
@@ -139,17 +141,19 @@ def main():
     print(f"✅ Model ready on {model.device}")
     
     # Train
-    print(f"\n🎓 Training for {TOTAL_TIMESTEPS:,} timesteps...")
-    print(f"   With {N_ENVS} envs = {TOTAL_TIMESTEPS * N_ENVS:,} total experience!")
+    total_timesteps = int(os.environ.get("TRAIN_TOTAL_TIMESTEPS", TOTAL_TIMESTEPS))
+
+    print(f"\n🎓 Training for {total_timesteps:,} timesteps...")
+    print(f"   With {N_ENVS} envs = {total_timesteps * N_ENVS:,} total experience!")
     print(f"   Expected: ~30-60 minutes\n")
     
-    callback = FastProgressCallback(check_freq=10000)
+    callback = FastProgressCallback(check_freq=10000, total_timesteps=total_timesteps)
     
     start_time = time.time()
     
     try:
         model.learn(
-            total_timesteps=TOTAL_TIMESTEPS,
+            total_timesteps=total_timesteps,
             callback=callback,
             progress_bar=True
         )
@@ -165,7 +169,7 @@ def main():
     print(f"✅ Saved to: models/{MODEL_NAME}.zip")
     
     print(f"\n⏱️ Training time: {training_time/60:.1f} minutes")
-    print(f"🚀 Speed: {TOTAL_TIMESTEPS/training_time:.0f} steps/sec")
+    print(f"🚀 Speed: {total_timesteps/training_time:.0f} steps/sec")
     
     print(f"\n✅ DONE! Run: python run_backtest_prediction.py\n")
 

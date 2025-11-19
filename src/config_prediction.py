@@ -16,6 +16,9 @@ STOCKS = [
 START_DATE = "2018-01-01"  # Extended back to capture more cycles
 END_DATE = "2024-12-31"
 DATA_DIR = "data/stocks"
+FACTOR_DATA_PATH = "data/factors.parquet"
+RANKER_MODEL_PATH = "models/ranker_topk.pkl"
+RANKER_PRED_PATH = "logs/predictions/ranker_scores.parquet"
 
 # Environment Settings
 INITIAL_BALANCE = 10000  # $10,000 starting capital
@@ -25,6 +28,11 @@ TRANSACTION_FEE = 0.001  # 0.1% fee (realistic)
 # NEW: Prediction-focused parameters
 PREDICTION_WEIGHT = 0.5  # 50% weight on accuracy, 50% on profit
 INFLATION_RATE = 0.03  # 3% annual inflation (real returns matter!)
+RELATIVE_REWARD_WEIGHT = 0.3  # Incentivize beating the best-performing stock of the day
+RELATIVE_REWARD_CLIP = 2.0  # Cap contribution (in reward units) to avoid explosions
+MAX_ALLOCATION_PER_STOCK = 0.45  # Hard cap when converting predictions into allocations
+MARKET_REGIME_WINDOW = 63  # Days for bull/bear detection
+BEHAVIOR_CLONE_STEPS = 0  # Set >0 to enable imitation warm-up once hooked in
 
 # Continuous Action Space: [-1, 1] per stock
 # Model predicts expected return for each stock

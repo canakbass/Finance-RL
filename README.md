@@ -72,6 +72,9 @@ Finance-RL/
 3. RL agent trading environment'ta eğitilir
 4. Backtest yapılır ve sonuçlar görselleştirilir
 
+> 🔬 **Yeni (opsiyonel)**: `scripts/build_factor_dataset.py` + `train_ranker.py` ile
+> LightGBM tabanlı bir ranker eğitip PPO agent'ına ek sinyaller sağlayabilirsin.
+
 ## 🎓 Model Detayları
 
 - **Algorithm**: Proximal Policy Optimization (PPO)

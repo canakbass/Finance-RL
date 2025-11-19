@@ -116,6 +116,17 @@ reward = 0.5 * (accuracy + directional) + 0.5 * profit + sharpe + crash_bonus
 
 ## 🚀 Kullanım
 
+### 0️⃣ Faktör + Ranker Hazırlığı (Opsiyonel ama önerilir)
+
+```powershell
+python scripts/build_factor_dataset.py --tickers AAPL,MSFT,NVDA,JPM,JNJ,TSLA,META,AMZN
+python train_ranker.py --factors data/factors.parquet --horizon 1 --save models/ranker_topk.pkl
+```
+
+Bu iki adım, PPO agent'ını beslemek için dış sinyaller üretir. LightGBM tabanlı ranker 
+günlük "beklenen getiri" skorlarını `logs/predictions/ranker_scores.parquet` dosyasına atar. 
+İleride davranış taklidi (behavior cloning) veya ensemble senaryolarında kullanılabilir.
+
 ### **1. Eğitim**
 ```bash
 python train_prediction.py
