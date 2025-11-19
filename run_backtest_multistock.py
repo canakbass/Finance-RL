@@ -23,24 +23,12 @@ def run_backtest(model, test_data):
     print("🧪 RUNNING BACKTEST ON TEST DATA")
     print("="*80 + "\n")
     
-    # Create reward config
-    reward_config = {
-        'profit_weight': REWARD_PROFIT_WEIGHT,
-        'holding_bonus': REWARD_HOLDING_BONUS,
-        'trading_penalty': REWARD_TRADING_PENALTY,
-        'sharpe_weight': REWARD_SHARPE_WEIGHT,
-        'diversification_bonus': REWARD_DIVERSIFICATION_BONUS,
-    }
-    
     # Create test environment
     test_env = MultiStockTradingEnv(
         stock_data=test_data,
         initial_balance=INITIAL_BALANCE,
         lookback_window=LOOKBACK_WINDOW,
         transaction_fee=TRANSACTION_FEE,
-        max_position_size=MAX_POSITION_SIZE,
-        min_cash_ratio=MIN_CASH_RATIO,
-        reward_config=reward_config,
     )
     
     # Run episode

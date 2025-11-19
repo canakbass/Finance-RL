@@ -19,33 +19,21 @@ INITIAL_BALANCE = 10000  # $10,000 başlangıç
 LOOKBACK_WINDOW = 30  # 30 günlük geçmiş
 TRANSACTION_FEE = 0.001  # %0.1 işlem komisyonu (gerçekçi)
 
-# Action Space: Continuous [0-1] for each stock + cash
-# Example: [0.3, 0.2, 0.1, 0.0, 0.2, 0.2] 
-# → 30% AAPL, 20% MSFT, 10% NVDA, 0% JPM, 20% JNJ, 20% cash
+# Discrete Action Space: 6 pre-defined strategies
+# Model bu stratejilerden birini seçer her adımda
 
-# RL Training Settings
-TOTAL_TIMESTEPS = 1_000_000  # 1M timesteps
+# RL Training Settings  
+TOTAL_TIMESTEPS = 5_000_000  # 5M timesteps (optimal for overnight)
 LEARNING_RATE = 0.0003
-BATCH_SIZE = 256  # Daha büyük batch (GPU için)
+BATCH_SIZE = 128  # Discrete için daha küçük yeterli
 N_STEPS = 2048
 N_EPOCHS = 10
 
 # Device Settings
 DEVICE = 'auto'  # GPU kullan
 
-# Reward Function Weights
-REWARD_PROFIT_WEIGHT = 1.0          # Ana getiri
-REWARD_HOLDING_BONUS = 0.02         # Profitable pozisyon tutma bonusu
-REWARD_TRADING_PENALTY = 0.05       # Aşırı işlem cezası
-REWARD_SHARPE_WEIGHT = 0.1          # Risk-adjusted return ödülü
-REWARD_DIVERSIFICATION_BONUS = 0.03 # Diversification ödülü
-
-# Risk Management
-MAX_POSITION_SIZE = 0.4  # Tek hissede max %40
-MIN_CASH_RATIO = 0.05    # Min %5 nakit
-
 # Model Settings
-MODEL_NAME = "ppo_multistock_portfolio"
+MODEL_NAME = "ppo_multistock_enhanced_v2"  # Yeni gelişmiş model (43-dim state)
 MODEL_PATH = f"models/{MODEL_NAME}"
 
 # Visualization

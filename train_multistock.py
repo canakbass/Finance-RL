@@ -55,22 +55,11 @@ class ProgressCallback(BaseCallback):
 
 def create_environment(stock_data, is_training=True):
     """Create trading environment"""
-    reward_config = {
-        'profit_weight': REWARD_PROFIT_WEIGHT,
-        'holding_bonus': REWARD_HOLDING_BONUS,
-        'trading_penalty': REWARD_TRADING_PENALTY,
-        'sharpe_weight': REWARD_SHARPE_WEIGHT,
-        'diversification_bonus': REWARD_DIVERSIFICATION_BONUS,
-    }
-    
     env = MultiStockTradingEnv(
         stock_data=stock_data,
         initial_balance=INITIAL_BALANCE,
         lookback_window=LOOKBACK_WINDOW,
         transaction_fee=TRANSACTION_FEE,
-        max_position_size=MAX_POSITION_SIZE,
-        min_cash_ratio=MIN_CASH_RATIO,
-        reward_config=reward_config,
     )
     
     return env
@@ -102,11 +91,14 @@ def main():
     
     print(f"\n📋 Environment Info:")
     print(f"   Stocks: {', '.join(STOCKS)}")
-    print(f"   Action Space: {train_env.action_space}")
-    print(f"   Observation Space: {train_env.observation_space.shape}")
+    print(f"   Action Space: {train_env.action_space} (Discrete strategies)")
+    print(f"   Observation Space: {train_env.observation_space.shape} (Simplified!)")
     print(f"   Initial Balance: ${INITIAL_BALANCE:,}")
     print(f"   Lookback Window: {LOOKBACK_WINDOW} days")
     print(f"   Max Steps: {train_env.max_steps:,}")
+    print(f"\n   🎯 Strategies:")
+    for action_id, strategy_name in train_env.strategies.items():
+        print(f"      {action_id}: {strategy_name}")
     
     # Step 4: Create PPO agent
     print("\nStep 4: Initializing PPO agent...")
