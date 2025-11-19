@@ -121,7 +121,10 @@ def main():
     
     # Step 2: Split data
     print("\nStep 2: Splitting train/test data...")
-    train_data, test_data = fetcher.get_train_test_split(train_ratio=TRAIN_RATIO)
+    train_data, test_data = fetcher.get_train_test_split(
+        train_ratio=TRAIN_RATIO,
+        test_days=TEST_DAYS,
+    )
     
     # Check for bear market periods in training data
     print("\n🐻 Checking for bear market periods in training data...")

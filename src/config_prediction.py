@@ -41,7 +41,7 @@ BEHAVIOR_CLONE_STEPS = 0  # Set >0 to enable imitation warm-up once hooked in
 # +1 = Expect +100% (max bullish)
 
 # RL Training Settings  
-TOTAL_TIMESTEPS = 3_000_000  # 3M timesteps (faster training)
+TOTAL_TIMESTEPS = 1_000_000  # Target 1M timesteps per training run
 LEARNING_RATE = 0.0003
 BATCH_SIZE = 256
 N_STEPS = 2048
@@ -67,7 +67,8 @@ MODEL_PATH = f"models/{MODEL_NAME}"
 PLOT_DIR = "logs/plots_prediction"
 
 # Training Settings
-TRAIN_RATIO = 0.8  # 80% train, 20% test
+TRAIN_RATIO = 0.8  # 80% train, 20% test (used when TEST_DAYS is None)
+TEST_DAYS = 252    # Reserve last ~1y of trading days for testing/backtest
 VALIDATION_FREQ = 50000  # Validate every 50K steps
 SAVE_FREQ = 100000  # Save every 100K steps
 

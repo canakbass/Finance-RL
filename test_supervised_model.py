@@ -28,7 +28,10 @@ def test_supervised_model():
     # Load data to get input dimensions
     fetcher = MultiStockDataFetcher(STOCKS, data_dir=DATA_DIR)
     stock_data = fetcher.load_all_stocks()
-    train_data, test_data = fetcher.get_train_test_split(train_ratio=TRAIN_RATIO)
+    train_data, test_data = fetcher.get_train_test_split(
+        train_ratio=TRAIN_RATIO,
+        test_days=TEST_DAYS,
+    )
     
     # Create test dataset to get input dimensions
     test_dataset = StockDataset(test_data, lookback=LOOKBACK_WINDOW)

@@ -2,7 +2,7 @@
 
 import pandas as pd
 import numpy as np
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 from pathlib import Path
 import json
 
@@ -57,14 +57,40 @@ class MultiStockDataFetcher:
             self.stock_data[symbol] = self.stock_data[symbol].loc[common_dates]
     
     def get_train_test_split(
-        self, 
-        train_ratio: float = 0.8
+        self,
+        train_ratio: float = 0.8,
+        test_days: Optional[int] = None,
+        test_end_date: Optional[pd.Timestamp] = None,
     ) -> Tuple[Dict[str, pd.DataFrame], Dict[str, pd.DataFrame]]:
-        """Split data into train and test sets"""
-        
-        # Get split index from first stock (all have same length after alignment)
+        """Split data into train and test sets.
+
+        If ``test_days`` is provided, the last ``test_days`` trading days (ending at
+        ``test_end_date`` or the dataset end) are reserved for testing. Otherwise,
+        a simple ratio split is used.
+        """
+
         sample_df = list(self.stock_data.values())[0]
-        split_idx = int(len(sample_df) * train_ratio)
+        total_days = len(sample_df)
+
+        if test_days is not None:
+            if test_days <= 0:
+                raise ValueError("test_days must be positive when provided")
+
+            if test_end_date is not None:
+                test_end_ts = pd.Timestamp(test_end_date)
+                if test_end_ts not in sample_df.index:
+                    nearest_idx = sample_df.index.get_indexer([test_end_ts], method='nearest')[0]
+                    if nearest_idx == -1:
+                        raise ValueError("test_end_date is outside the available data range")
+                    test_end_ts = sample_df.index[nearest_idx]
+                end_idx = sample_df.index.get_loc(test_end_ts) + 1  # slice end is exclusive
+            else:
+                end_idx = total_days
+
+            split_idx = max(0, end_idx - test_days)
+        else:
+            split_idx = int(total_days * train_ratio)
+            end_idx = total_days
         
         train_data = {}
         test_data = {}
@@ -72,12 +98,18 @@ class MultiStockDataFetcher:
         for symbol in self.stock_symbols:
             df = self.stock_data[symbol]
             train_data[symbol] = df.iloc[:split_idx].copy()
-            test_data[symbol] = df.iloc[split_idx:].copy()
+            test_data[symbol] = df.iloc[split_idx:end_idx].copy()
         
         train_days = len(list(train_data.values())[0])
-        test_days = len(list(test_data.values())[0])
-        
-        print(f"\n📊 Split: Train={train_days} days, Test={test_days} days")
+        test_days_actual = len(list(test_data.values())[0])
+
+        if test_days_actual == 0:
+            raise ValueError("Test split is empty. Reduce test_days or adjust train_ratio.")
+
+        test_df = list(test_data.values())[0]
+        test_start = test_df.index[0].date()
+        test_end = test_df.index[-1].date()
+        print(f"\n📊 Split: Train={train_days} days, Test={test_days_actual} days ({test_start} → {test_end})")
         
         return train_data, test_data
     

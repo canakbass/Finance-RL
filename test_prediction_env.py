@@ -17,7 +17,10 @@ print("="*70 + "\n")
 print("1. Loading data...")
 fetcher = MultiStockDataFetcher(STOCKS, data_dir=DATA_DIR)
 stock_data = fetcher.load_all_stocks()
-train_data, test_data = fetcher.get_train_test_split(train_ratio=TRAIN_RATIO)
+train_data, test_data = fetcher.get_train_test_split(
+    train_ratio=TRAIN_RATIO,
+    test_days=TEST_DAYS,
+)
 print(f"✅ Data loaded: {len(list(train_data.values())[0])} train days")
 
 # Create environment

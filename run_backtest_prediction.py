@@ -603,7 +603,7 @@ def main():
     print(f"\n📂 Loading test data...")
     fetcher = MultiStockDataFetcher(STOCKS, data_dir=DATA_DIR)
     stock_data = fetcher.load_all_stocks()
-    _, test_data = fetcher.get_train_test_split(train_ratio=TRAIN_RATIO)
+    _, test_data = fetcher.get_train_test_split(train_ratio=TRAIN_RATIO, test_days=TEST_DAYS)
     print(f"✅ Test data loaded: {len(list(test_data.values())[0])} days")
     
     # Run backtest

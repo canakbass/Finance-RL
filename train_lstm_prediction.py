@@ -162,7 +162,10 @@ def train_model():
     print("📂 Loading data...")
     fetcher = MultiStockDataFetcher(STOCKS, data_dir=DATA_DIR)
     stock_data = fetcher.load_all_stocks()
-    train_data, test_data = fetcher.get_train_test_split(train_ratio=TRAIN_RATIO)
+    train_data, test_data = fetcher.get_train_test_split(
+        train_ratio=TRAIN_RATIO,
+        test_days=TEST_DAYS,
+    )
     
     # Create datasets
     print("\n📊 Creating datasets...")
