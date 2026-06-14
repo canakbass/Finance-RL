@@ -55,3 +55,8 @@ Thumbs.db
 
 # Environment
 .env
+
+# Virtual envs (makineye ozel)
+venv311/
+.venv/
+output.txt
