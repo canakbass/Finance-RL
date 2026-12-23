@@ -453,7 +453,7 @@ class MomentumPortfolio:
                 profit = sell_value - (self.position.shares * self.position.entry_price)
                 profit_pct = profit / (self.position.shares * self.position.entry_price)
                 
-                self.cash = sell_value
+                self.cash += sell_value
                 
                 print(f"\n📤 SELL {current_symbol}")
                 print(f"   Date: {date}")
@@ -494,7 +494,7 @@ class MomentumPortfolio:
                     # Reset peak price
                     self.position_peak_price = entry_price
                     
-                    self.cash = 0
+                    self.cash -= shares * entry_price  # kalan %2 yedek nakitte durur
                     
                     print(f"\n📥 BUY {best_signal.symbol}")
                     print(f"   Date: {date}")

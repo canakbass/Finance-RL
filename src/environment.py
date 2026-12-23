@@ -32,7 +32,9 @@ class TradingEnv(gym.Env):
         df: pd.DataFrame,
         initial_balance: float = 10000,
         lookback_window: int = 30,
-        transaction_fee: float = 0.001
+        transaction_fee: float = 0.001,
+        feature_means: pd.Series = None,
+        feature_stds: pd.Series = None
     ):
         """
         Initialize Trading Environment
@@ -42,6 +44,9 @@ class TradingEnv(gym.Env):
             initial_balance: Starting cash balance
             lookback_window: Number of previous days to include in state
             transaction_fee: Transaction fee as percentage (0.001 = 0.1%)
+            feature_means, feature_stds: Normalization statistics. For a test
+                environment pass the ones of the training environment; otherwise
+                they are computed from ``df`` itself, which leaks future data.
         """
         super(TradingEnv, self).__init__()
         
@@ -70,8 +75,11 @@ class TradingEnv(gym.Env):
         print(f"🎯 Using {len(self.feature_columns)} features for state space")
         
         # Normalize features
-        self.feature_means = self.df[self.feature_columns].mean()
-        self.feature_stds = self.df[self.feature_columns].std()
+        if feature_means is None or feature_stds is None:
+            feature_means = self.df[self.feature_columns].mean()
+            feature_stds = self.df[self.feature_columns].std()
+        self.feature_means = feature_means
+        self.feature_stds = feature_stds
         
         # Action space: 0=SELL, 1=HOLD, 2=BUY
         self.action_space = spaces.Discrete(3)

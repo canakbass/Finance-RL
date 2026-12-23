@@ -269,6 +269,7 @@ def test_supervised_model():
     plt.tight_layout()
     
     save_path = 'logs/supervised_test_results.png'
+    os.makedirs('logs', exist_ok=True)
     plt.savefig(save_path, dpi=150, bbox_inches='tight')
     print(f"\n📊 Results saved: {save_path}")
     

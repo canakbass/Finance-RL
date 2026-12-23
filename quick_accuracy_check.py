@@ -108,7 +108,7 @@ print("\n" + "="*80 + "\n")
 # Scatter plot - Predictions vs Actual
 fig, axes = plt.subplots(1, len(STOCKS), figsize=(20, 4))
 
-for i, symbol in enumerate(STOCKS):
+for i, symbol in enumerate(sorted(STOCKS)):  # ortam hisseleri alfabetik sıralar
     ax = axes[i]
     
     stock_preds = predictions_all[:, i] * 100

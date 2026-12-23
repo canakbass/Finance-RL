@@ -143,8 +143,8 @@ def calculate_metrics(results, test_data):
             'portfolio_values': buy_hold_portfolio,
         },
         'allocations': {
-            'average': {symbol: avg_allocations[i] for i, symbol in enumerate(STOCKS)},
-            'cash_avg': avg_allocations[-1],
+            'average': {symbol: avg_allocations[i] for i, symbol in enumerate(sorted(STOCKS))},
+            'cash_avg': 1.0 - avg_allocations.sum(),
         }
     }
     

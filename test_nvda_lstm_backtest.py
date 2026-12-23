@@ -30,6 +30,8 @@ print("="*80 + "\n")
 # Download data
 print(f"📂 Downloading {STOCK} data...")
 df = yf.download(STOCK, start=START_DATE, end=END_DATE, progress=False)
+if isinstance(df.columns, pd.MultiIndex):  # yeni yfinance çok katmanlı sütun döndürüyor
+    df.columns = df.columns.get_level_values(0)
 
 # Split
 split_idx = int(len(df) * TRAIN_RATIO)
@@ -77,7 +79,8 @@ shares = 0
 portfolio_values = []
 buy_hold_values = []
 
-buy_hold_shares = initial_cash / test_df.iloc[0]['Close']
+# Al-tut, modelin ilk işlem yapabildiği günden başlar (aynı dönem kıyaslansın)
+buy_hold_shares = initial_cash / float(test_data_full.iloc[split_idx + LOOKBACK_WINDOW]['Close'])
 
 trades = []
 correct_predictions = 0
@@ -217,6 +220,7 @@ ax2.legend()
 ax2.grid(True, alpha=0.3)
 
 plt.tight_layout()
+os.makedirs('logs', exist_ok=True)
 plt.savefig('logs/nvda_lstm_backtest.png', dpi=150, bbox_inches='tight')
 print(f"\n💾 Chart saved: logs/nvda_lstm_backtest.png")
 

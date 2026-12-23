@@ -102,7 +102,9 @@ def main():
         df=test_df,
         initial_balance=INITIAL_BALANCE,
         lookback_window=LOOKBACK_WINDOW,
-        transaction_fee=TRANSACTION_FEE
+        transaction_fee=TRANSACTION_FEE,
+        feature_means=train_env.feature_means,  # test istatistiği kullanma (sızıntı)
+        feature_stds=train_env.feature_stds
     )
     
     # Load the model directly for backtest

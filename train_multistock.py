@@ -234,7 +234,6 @@ def main():
     print(f"\nNext steps:")
     print(f"   1. Run detailed backtest: python run_backtest_multistock.py")
     print(f"   2. View TensorBoard: tensorboard --logdir logs/tensorboard_multistock")
-    print(f"   3. Visualize results: python visualize_results_multistock.py")
     print()
 
 

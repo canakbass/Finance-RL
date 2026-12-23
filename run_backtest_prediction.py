@@ -237,7 +237,7 @@ def calculate_metrics(results, test_data):
         'predictions': {
             'mae': mae,
             'directional_accuracy': directional_acc,
-            'per_stock_mae': {symbol: per_stock_mae[i] for i, symbol in enumerate(STOCKS)},
+            'per_stock_mae': {symbol: per_stock_mae[i] for i, symbol in enumerate(sorted(STOCKS))},
             'crash_detection_rate': crash_detected,
         },
         'buy_hold': {
@@ -250,8 +250,8 @@ def calculate_metrics(results, test_data):
             'end_date': end_date,
         },
         'allocations': {
-            'average': {symbol: avg_allocations[i] for i, symbol in enumerate(STOCKS)},
-            'cash_avg': avg_allocations[-1],
+            'average': {symbol: avg_allocations[i] for i, symbol in enumerate(sorted(STOCKS))},
+            'cash_avg': 1.0 - avg_allocations.sum(),
         }
     }
     
@@ -542,7 +542,7 @@ def visualize_results(results, metrics, test_data, trade_log=None):
     ax4.tick_params(axis='x', rotation=45)
     
     # 5. Prediction vs Actual (Scatter) - Per Stock
-    for i, symbol in enumerate(STOCKS[:3]):  # Show first 3 stocks
+    for i, symbol in enumerate(sorted(STOCKS)[:3]):  # Show first 3 stocks
         ax = fig.add_subplot(gs[5, i])
         if len(predictions) > 0:
             stock_preds = predictions[:, i] * 100  # Convert to %

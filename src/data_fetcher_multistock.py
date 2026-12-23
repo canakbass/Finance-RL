@@ -178,8 +178,8 @@ class MultiStockDataFetcher:
             if df.isnull().any().any():
                 print(f"⚠️  {symbol} has NaN values!")
                 # Fill NaN with forward fill
-                df.fillna(method='ffill', inplace=True)
-                df.fillna(method='bfill', inplace=True)
+                df.ffill(inplace=True)
+                df.bfill(inplace=True)
         
         print("✅ All stocks validated\n")
         return True

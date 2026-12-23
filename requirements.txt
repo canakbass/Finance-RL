@@ -24,3 +24,7 @@ scikit-learn>=1.3.0
 lightgbm>=4.0.0
 joblib>=1.3.0
 pyarrow>=12.0.0
+
+# Needed by stable-baselines3 for tensorboard_log and progress_bar
+tensorboard>=2.13.0
+rich>=13.0.0

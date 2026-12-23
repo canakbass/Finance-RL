@@ -132,7 +132,7 @@ def main():
     train_df = train_data[sample_stock]
     
     # Check 2020 COVID crash
-    covid_period = train_df.loc['2020-02-01':'2020-04-01'] if '2020-02-01' in train_df.index else None
+    covid_period = train_df.loc['2020-02-01':'2020-04-01']
     if covid_period is not None and len(covid_period) > 0:
         covid_return = (covid_period.iloc[-1]['Close'] / covid_period.iloc[0]['Close'] - 1) * 100
         print(f"   ✅ 2020 COVID crash included: {covid_return:+.1f}%")
@@ -140,7 +140,7 @@ def main():
         print(f"   ⚠️  2020 COVID crash NOT in training data (consider extending START_DATE)")
     
     # Check 2022 tech selloff
-    selloff_period = train_df.loc['2022-01-01':'2022-06-30'] if '2022-01-01' in train_df.index else None
+    selloff_period = train_df.loc['2022-01-01':'2022-06-30']
     if selloff_period is not None and len(selloff_period) > 0:
         selloff_return = (selloff_period.iloc[-1]['Close'] / selloff_period.iloc[0]['Close'] - 1) * 100
         print(f"   ✅ 2022 tech selloff included: {selloff_return:+.1f}%")
@@ -322,7 +322,6 @@ def main():
     print(f"\nNext steps:")
     print(f"   1. Run detailed backtest: python run_backtest_prediction.py")
     print(f"   2. View TensorBoard: tensorboard --logdir logs/tensorboard_prediction")
-    print(f"   3. Compare with old model: python compare_models.py")
     print(f"\n💡 Key Metrics to Watch:")
     print(f"   - Directional Accuracy >60% = Strong prediction ability")
     print(f"   - MAE <0.02 = Excellent return prediction")

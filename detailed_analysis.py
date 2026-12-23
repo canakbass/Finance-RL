@@ -252,9 +252,9 @@ def plot_detailed_trading_activity():
     print("\n" + "="*60 + "\n")
 
 
-if __name__ == "__main__":# Simplified action space:
-Actions: [CASH, INVESTED]  # Sadece 2 seçenek!
-
+# Fikir notu: aksiyon uzayı [CASH, INVESTED] olarak ikiye indirilebilir
 # INVESTED → Tüm parayı hisseye yatır
 # CASH → Tüm hisseyi sat, nakit tut
+
+if __name__ == "__main__":
     plot_detailed_trading_activity()

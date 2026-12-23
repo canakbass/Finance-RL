@@ -175,6 +175,8 @@ def train_model():
     # Download data
     print(f"📂 Downloading {STOCK} data...")
     df = yf.download(STOCK, start=START_DATE, end=END_DATE, progress=False)
+    if isinstance(df.columns, pd.MultiIndex):  # yeni yfinance çok katmanlı sütun döndürüyor
+        df.columns = df.columns.get_level_values(0)
     print(f"Downloaded {len(df)} days of data")     
     
     # Split train/test
@@ -331,6 +333,7 @@ def train_model():
     axes[2].grid(True, alpha=0.3)
     
     plt.tight_layout()
+    os.makedirs('logs', exist_ok=True)
     plt.savefig(f'logs/{STOCK.lower()}_lstm_training.png', dpi=150, bbox_inches='tight')
     print(f"Plot saved: logs/{STOCK.lower()}_lstm_training.png")    
     

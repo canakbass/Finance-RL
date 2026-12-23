@@ -233,6 +233,7 @@ def simple_prediction_test():
     plt.grid(True, alpha=0.3)
     
     plt.tight_layout()
+    os.makedirs('logs', exist_ok=True)
     plt.savefig('logs/simple_prediction_test.png', dpi=150, bbox_inches='tight')
     print(f"\n💾 Results saved: logs/simple_prediction_test.png")
     

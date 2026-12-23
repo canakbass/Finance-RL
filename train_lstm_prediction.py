@@ -346,6 +346,7 @@ def train_model():
     axes[2].set_ylim([40, 70])
     
     plt.tight_layout()
+    os.makedirs('logs', exist_ok=True)
     plt.savefig('logs/lstm_training_history.png', dpi=150, bbox_inches='tight')
     print(f"📊 Plot saved: logs/lstm_training_history.png")
     

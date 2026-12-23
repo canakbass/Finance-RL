@@ -38,14 +38,24 @@ def run_backtest():
         return
     
     # Split data
-    _, test_df = fetcher.get_train_test_split(train_ratio=0.8)
+    train_df, test_df = fetcher.get_train_test_split(train_ratio=0.8)
+    
+    # Normalizasyon istatistikleri eğitim bölümünden gelir (test verisi sızmasın)
+    train_env = TradingEnv(
+        df=train_df,
+        initial_balance=INITIAL_BALANCE,
+        lookback_window=LOOKBACK_WINDOW,
+        transaction_fee=TRANSACTION_FEE
+    )
     
     # Create test environment
     test_env = TradingEnv(
         df=test_df,
         initial_balance=INITIAL_BALANCE,
         lookback_window=LOOKBACK_WINDOW,
-        transaction_fee=TRANSACTION_FEE
+        transaction_fee=TRANSACTION_FEE,
+        feature_means=train_env.feature_means,  # test istatistiği kullanma (sızıntı)
+        feature_stds=train_env.feature_stds
     )
     
     # Load trained model directly

@@ -95,7 +95,7 @@ def _compute_single_symbol_features(df: pd.DataFrame, horizons: Sequence[int]) -
 
     # Forward returns for supervised target(s)
     for h in horizons:
-        feats[f"forward_return_{h}d"] = close.pct_change(periods=-h) * -1.0  # align with current row
+        feats[f"forward_return_{h}d"] = close.shift(-h) / close - 1.0
 
     feats = feats.dropna()
     return feats
