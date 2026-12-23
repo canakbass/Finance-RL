@@ -81,8 +81,6 @@ data/       indirilen veriler (yalnız metadata.json izlenir)
 
 ## Çalışmayan parçalar
 
-- `src/test_model.py`: başka bir projeden uyarlanmış; burada bulunmayan `StockTradingEnv` sınıfını ve `models/dqn_stock` dosyasını arıyor.
 - `src/single_stock_cnn.py`: tanımlı ama kullanılmıyor; `train_prediction_single.py` CNN değil `MlpPolicy` ile eğitiyor.
-- `stock_prediction_cnn`: `.gitmodules` kaydı olmayan bir alt repo bağlantısı, bu yüzden klonlayınca boş gelir.
 
 İlgili notlar: `DATA_GUIDE.md` (veri indirme), `PREDICTION_MODEL_README.md` (tahmin hattının tasarımı ve hedefleri), `docs/single_stock_pipeline.md`.
