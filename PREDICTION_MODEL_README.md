@@ -1,12 +1,16 @@
 # 🚀 Regression-Based Stock Prediction RL System
 
+> **Bu belge bir tasarım notudur, sonuç raporu değildir.** Aşağıdaki MAE, doğruluk, Sharpe ve getiri değerleri
+> hedef olarak yazılmıştır; ulaşıldıklarını gösteren bir kayıt yoktur. Bu hattın PPO modeli ve test çıktısı repoda
+> bulunmaz. Ölçülmüş sonuçlar ve yöntem sorunları için `README.md` dosyasına bakın. Yatırım tavsiyesi değildir.
+
 ## 📖 Felsefe Değişikliği
 
 ### ❌ ESKİ SİSTEM (Multistock v2)
 - **Problem**: Model sadece "al-tut" stratejileri arasında seçim yapıyordu
 - **Action Space**: Discrete (6 sabit strateji)
 - **Öğrenme**: "Bull market'te her şey yukarı gider"
-- **Sonuç**: Buy & hold'dan sadece %0.6 daha iyi (+59.21% vs +58.61%)
+- **Sonuç**: Buy & hold ile neredeyse aynı (o zamanki not: +59.21% vs +58.61%; repoda bunu doğrulayan çıktı yok)
 - **Risk**: Bear market görmedi, crash'leri tahmin edemez
 
 ### ✅ YENİ SİSTEM (Prediction v1)
@@ -14,7 +18,7 @@
 - **Action Space**: Continuous [-1, 1] per stock (beklenen getiri)
 - **Öğrenme**: "Bu pattern düşüş sinyali, kaç!"
 - **Hedef**: Gerçek pattern recognition + transfer learning
-- **Risk**: 2020 crash, 2022 selloff verisi dahil
+- **Risk**: 2020 ve 2022 düşüşleri eğitim dönemine dahil
 
 ---
 
@@ -91,9 +95,8 @@ reward = 0.5 * (accuracy + directional) + 0.5 * profit + sharpe + crash_bonus
 ### **Prediction Metrics (Ana Başarı Göstergesi)**
 
 1. **MAE (Mean Absolute Error)**
-   - `<0.02`: Mükemmel tahmin
-   - `0.02-0.05`: İyi tahmin
-   - `>0.05`: Zayıf tahmin
+   - Tek başına yeterli değil: günlük getiriler zaten küçük olduğu için hep 0 tahmin etmek de `<0.02` verebilir
+   - Bu yüzden her zaman "hep 0" tahmininin MAE'siyle karşılaştırılmalı
    
 2. **Directional Accuracy**
    - `>60%`: Güçlü pattern recognition
@@ -133,11 +136,8 @@ python train_prediction.py
 ```
 
 **Beklentiler:**
-- 5M timesteps ~ 2-3 saat (GPU)
-- MAE her 100K adımda düşecek
-- Directional accuracy artacak
-- İlk 1M adım: Model "explore" ediyor
-- 2-5M: Model "exploit" ediyor (öğrendiğini kullan)
+- Varsayılan 1M timesteps (`TOTAL_TIMESTEPS`)
+- MAE'nin düşmesi ve directional accuracy'nin artması beklenir (doğrulanmadı)
 
 ### **2. Test & Görselleştirme**
 ```bash
@@ -162,16 +162,15 @@ tensorboard --logdir logs/tensorboard_prediction
 |----------|---------------------|---------------------|
 | **Action Space** | Discrete (6 strateji) | Continuous (predictions) |
 | **Learning** | "Hangi strateji?" | "Yarın ne olur?" |
-| **Transfer Learning** | ❌ Stock-specific | ✅ Pattern-based |
+| **Transfer Learning** | ❌ Stock-specific | Amaçlandı, sınanmadı |
 | **Bear Market** | ❌ Görmedi | ✅ 2020, 2022 dahil |
 | **Inflation** | ❌ Yok | ✅ Real return |
 | **Crash Detection** | ❌ Imkansız | ✅ Reward'da var |
 | **Fine Control** | ❌ 6 seçenek | ✅ Continuous |
-| **Sharpe Potential** | ~2.6 (cash bias) | >3.0 (risk-aware) |
 
 ---
 
-## 💡 Beklenen Gelişmeler
+## 💡 Hedefler (ölçülmedi, ulaşıldığına dair kayıt yok)
 
 ### **Kısa Vadede (İlk eğitim)**
 - MAE: 0.03-0.05 (kabul edilebilir)
@@ -242,17 +241,17 @@ logs/
 
 ## ⚠️ Önemli Notlar
 
-1. **Veri Güncelliği**: 2018-2024 arası veriler kullanılıyor (2020 crash dahil)
+1. **Veri Aralığı**: `download_data.py` 2019-2024 indirir; `config_prediction.py` içindeki `START_DATE` bu hatta kullanılmıyor
 2. **Inflation**: %3 yıllık enflasyon varsayımı (real return hesabı için)
 3. **Transaction Fee**: %0.1 (gerçekçi)
-4. **Model Backup**: Eski model `ppo_multistock_enhanced_v2_BACKUP.zip` olarak saklandı
+4. **Modeller**: PPO `.zip` dosyaları repoda yok, `.gitignore` ile dışarıda bırakılıyor
 
 ---
 
 ## 🎯 Sonraki Adımlar
 
-1. ✅ Train model: `python train_prediction.py`
-2. ✅ Backtest: `python run_backtest_prediction.py`
+1. Train model: `python train_prediction.py`
+2. Backtest: `python run_backtest_prediction.py`
 3. 🔜 Compare with old model
 4. 🔜 Test on unseen stocks (TSLA, GOOGL, etc.)
 5. 🔜 Hyperparameter optimization
@@ -263,4 +262,4 @@ logs/
 **Başarılar! 🚀**
 
 Model eğitimi başladığında, MAE ve Directional Accuracy metriklerini takip edin.
-İlk 1M adım düşük performans gösterebilir (exploration), sabırlı olun!
+İlk adımlarda düşük performans normaldir (exploration).

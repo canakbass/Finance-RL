@@ -1,87 +1,88 @@
-# 🤖 Finance-RL: Reinforcement Learning Trading Bot
+# Finance-RL
 
-Güçlü bir Reinforcement Learning tabanlı hisse senedi trading sistemi.
+Günlük hisse verisiyle pekiştirmeli öğrenme (PPO) ve derin öğrenme (LSTM, tam bağlantılı ağ) denemeleri. Amaç iki soruya bakmaktı: ertesi günün getirisi tahmin edilebilir mi ve bu tahminle al-tut stratejisi geçilebilir mi?
 
-## 🎯 Özellikler
+**Kısa cevap: bu repoda bunu gösteren bir kanıt yok.** Kayıtlı iki LSTM modelinin yön doğruluğu %50 civarında, kayıtlı tek geriye dönük test grafiği de zararla bitiyor. Repo, çalışan bir alım-satım sistemi değil, bir öğrenme projesi olarak duruyor.
 
-- **PPO Algorithm**: Stable-Baselines3 ile güçlü RL
-- **Historical Backtesting**: 5-10 yıllık veri üzerinde simulasyon
-- **Technical Indicators**: RSI, MACD, Bollinger Bands ve daha fazlası
-- **Custom Gym Environment**: Gerçekçi trading ortamı
-- **Portfolio Management**: Akıllı pozisyon yönetimi
+> **Yatırım tavsiyesi değildir.** Kodlar eğitim amaçlıdır; gerçek parayla kullanılmamalıdır.
 
-## 🚀 Hızlı Başlangıç
+## Kayıtlı sonuçlar
 
-### ⚠️ Önce Python 3.11 Gerekli!
+LSTM ve tam bağlantılı ağ sonuçları `models/*_final.pth` içindeki eğitim geçmişinden okundu:
 
-Bu proje **Python 3.11** ile test edilmiştir. Python 3.13'te PyTorch uyumsuzluğu var.
+| Model | Epoch | Test örneği | Yön doğruluğu: son epoch | Epoch'lar arası aralık |
+|---|---|---|---|---|
+| Çoklu hisse LSTM (`lstm_prediction`) | 500 | 1355 | %50,9 | %48,3–50,9 |
+| NVDA LSTM (`nvda_lstm`) | 2000 | 271 | %50,9 | %45,8–56,1 |
+| Tam bağlantılı ağ (`supervised_prediction`) | 100 | 1355 | %53,6 | %49,1–55,0 |
 
-#### 🔧 Otomatik Kurulum (Windows PowerShell)
+- Tablo örnek bazındadır. Kayıttaki değerler yığın ortalamasıdır ve küçük son yığına fazla ağırlık verir. Örneğin NVDA için kayıtta %61,5 yazar, ama 271 örnek 256 ve 15'lik iki yığına bölündüğünden gerçek karşılığı 138/271, yani %50,9'dur.
+- Tam bağlantılı ağın %53,6'sı bir başarı kanıtı sayılmamalı: "hep aynı yönü söyle" gibi basit bir tahminle karşılaştırılmadı ve beş hissenin aynı günleri birbirinden bağımsız değil.
+- Yön doğruluğu, ölçeklenmiş hedefin işaretine göre hesaplanır; yani "yükseldi/düştü" değil, "ortalamanın üstünde/altında" demektir.
+- NVDA modelinin test MAE'si 2000 epoch boyunca neredeyse hiç değişmiyor (ölçekli 0,675–0,677). Eğitim hatası da belirgin biçimde düşmüyor; model kullanılabilir bir örüntü öğrenmemiş görünüyor.
+- `momentum_scanner_results.png`: kural tabanlı momentum stratejisi 2022–2024 arasında 10.000 $'ı sıfıra yakın bir değere indiriyor. Kodda her alımda paranın %2'sini yok eden bir hata vardı. Hata düzeltildi, ancak grafik düzeltmeden öncesine ait ve test gerçek veriyle yeniden çalıştırılmadı; stratejinin asıl sonucu bilinmiyor.
+- PPO modelleri (`.zip`) ve sonuçları repoda yok; onlar için bir başarı iddiası yapılamaz.
 
-```powershell
-# Tek komut ile tüm kurulum
-.\setup_python311.ps1
-```
+## Yöntemdeki bilinen sorunlar
 
-#### 📖 Manuel Kurulum
+Yeni bir sonuç üretmeden önce bunların bilinmesi gerekir.
 
-```powershell
-# 1. Python 3.11.9 İndir ve Kur
-# https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe
+- **Test verisiyle model seçimi.** LSTM ve tam bağlantılı ağ eğitimlerinde "en iyi model" test hatasına göre kaydediliyor, öğrenme oranı da test kaybına göre ayarlanıyor. Ayrı bir doğrulama bölümü yok, bu yüzden test sonuçları iyimser taraftadır. `train_ranker.py` da erken durdurmayı ve raporladığı ölçümü aynı bölümde yapıyor.
+- **Ölçekleyici test verisine de oturtuluyor.** Bu eğitimlerde test kümesi kendi ortalama ve standart sapmasıyla ölçekleniyor. Eğitim sırasında yazılan test MAE'si bu nedenle ölçeklidir ve %2 gibi eşiklerle karşılaştırılamaz.
+- **PPO ortamında normalizasyon sızıntısı (düzeltildi).** `TradingEnv` test dönemini, o dönemin tamamının istatistikleriyle normalize ediyordu. Artık `main.py` ve `run_backtest.py` eğitim istatistiklerini kullanıyor.
+- **Eğitim içi sinyal.** `train_ranker.py` tahminleri eğitim günleri dahil bütün tarihler için kaydeder. Bunları PPO'ya girdi yapmak sızıntı olur. Şu an hiçbir betik bu dosyayı okumuyor.
+- **RSI, MACD ve Bollinger durumda yok.** `src/data_fetcher.py` bunları hesaplıyor, fakat `TradingEnv` sütun adlarını küçük harfle aradığı için (`rsi` ile `RSI_14`) ajana ulaşmıyorlar. Ajan fiyat, hacim, getiri, oynaklık ve hareketli ortalamaları görüyor.
+- **İşlem maliyeti her yerde yok.** `src/config.py`'de komisyon 0; LSTM ve tam bağlantılı ağ testleri de komisyon düşmüyor. Çoklu hisse PPO ortamları %0,1 kullanıyor.
+- **Hisse seçimi yanlılığı.** Liste bugünün büyük ve popüler şirketlerinden elle seçildi; al-tut sonuçları da bu yüzden yüksek çıkar.
+- **Kapanışta sinyal, kapanışta işlem.** Momentum tarayıcı aynı günün kapanışıyla hem sinyal üretip hem işlem yapıyor.
 
-# 2. Sanal ortam oluştur
-py -3.11 -m venv venv311
+Özellik ve hedef kurulumunda doğrudan gelecek bilgisi kullanımı bulunmadı: pencereler tahmin gününden önce bitiyor, eğitim/test bölmesi zaman sırasına göre yapılıyor. En temiz hat tek hisse PPO hattıdır (`src/single_stock_*.py`); ölçekleyici yalnız eğitim bölümüne oturur.
 
-# 3. Sanal ortamı aktifleştir
-.\venv311\Scripts\Activate.ps1
+## Kurulum
 
-# 4. Bağımlılıkları yükle
+Python 3.11 önerilir.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-# 5. Verileri indir (100 hisse, 5 yıllık - İLK KEZ YAPILACAK!)
-python download_data.py
-
-# 6. Model eğit
-python main.py
-
-# 7. Sonuçları görselleştir
-python visualize_results.py
+python download_data.py          # hisseleri data/stocks/ altına indirir (2019-2024)
 ```
 
-> 💡 **İpucu**: Detaylı kurulum için `PYTHON311_SETUP.md` dosyasına bak!
+Fiyat verisi (CSV) repoda yoktur. NVDA LSTM betikleri veriyi kendileri indirir, `main.py` CSV yoksa canlı indirmeye geçer; diğerleri önce `download_data.py` ister. Windows'ta çıktıyı dosyaya yönlendirirken emoji yüzünden `UnicodeEncodeError` alınırsa önce `$env:PYTHONUTF8=1` ayarlayın. Windows için ayrıntılı kurulum: `PYTHON311_SETUP.md`.
 
-## 📁 Proje Yapısı
+## Betikler
+
+Komutlar repo kökünden çalıştırılır.
+
+| Hat | Eğitim | Test |
+|---|---|---|
+| Tek hisse al/sat/bekle, PPO | `main.py` | `run_backtest.py`, `visualize_results.py`, `detailed_analysis.py` |
+| Çoklu hisse, 6 hazır strateji, PPO | `train_multistock.py` | `run_backtest_multistock.py`, `test_unseen_stock.py` |
+| Çoklu hisse getiri tahmini, PPO | `train_prediction.py`, `train_prediction_fast.py` | `run_backtest_prediction.py`, `quick_accuracy_check.py` |
+| Aynısı, yön cezalı (v2) | `train_prediction_v2.py` | `run_backtest_prediction_v2.py` |
+| Tek hisse getiri tahmini, PPO | `train_prediction_single.py` | `run_backtest_prediction_single.py` |
+| Tam bağlantılı ağ | `train_supervised_prediction.py` | `test_supervised_model.py`, `test_simple_prediction.py` |
+| LSTM (çoklu / NVDA) | `train_lstm_prediction.py`, `train_single_stock_lstm.py` | `test_nvda_lstm_backtest.py` (yalnız NVDA) |
+| LightGBM sıralayıcı | `scripts/build_factor_dataset.py`, `train_ranker.py` | betiğin kendi doğrulama çıktısı |
+| Kural tabanlı momentum | yok | `momentum_scanner.py` |
+
+`test_*.py` dosyaları birim testi değildir; elle çalıştırılan değerlendirme betikleridir.
 
 ```
-Finance-RL/
-├── data/              # Historical veriler
-├── models/            # Eğitilmiş modeller
-├── src/
-│   ├── data_fetcher.py    # Veri çekme
-│   ├── environment.py     # Trading environment
-│   ├── agent.py           # RL Agent
-│   └── utils.py           # Yardımcı fonksiyonlar
-├── main.py            # Ana eğitim scripti
-└── visualize_results.py   # Sonuç görselleştirme
+src/        ortamlar, veri yükleyiciler, ayarlar (config*.py)
+scripts/    faktör veri kümesi üretimi
+models/     eğitilmiş LSTM ve tam bağlantılı ağ dosyaları (.pth)
+docs/       tek hisse hattının tasarım notu
+data/       indirilen veriler (yalnız metadata.json izlenir)
 ```
 
-## 📊 Nasıl Çalışır?
+`.pth` dosyaları `weights_only=False` ile, yani pickle olarak yüklenir. Yalnız güvendiğiniz kaynaktan gelen model dosyalarını açın.
 
-1. Historical data indirilir (Yahoo Finance)
-2. Technical indicators hesaplanır
-3. RL agent trading environment'ta eğitilir
-4. Backtest yapılır ve sonuçlar görselleştirilir
+## Çalışmayan parçalar
 
-> 🔬 **Yeni (opsiyonel)**: `scripts/build_factor_dataset.py` + `train_ranker.py` ile
-> LightGBM tabanlı bir ranker eğitip PPO agent'ına ek sinyaller sağlayabilirsin.
+- `src/test_model.py`: başka bir projeden uyarlanmış; burada bulunmayan `StockTradingEnv` sınıfını ve `models/dqn_stock` dosyasını arıyor.
+- `src/single_stock_cnn.py`: tanımlı ama kullanılmıyor; `train_prediction_single.py` CNN değil `MlpPolicy` ile eğitiyor.
+- `stock_prediction_cnn`: `.gitmodules` kaydı olmayan bir alt repo bağlantısı, bu yüzden klonlayınca boş gelir.
 
-## 🎓 Model Detayları
-
-- **Algorithm**: Proximal Policy Optimization (PPO)
-- **State Space**: Fiyat, Volume, Technical Indicators (30 günlük pencere)
-- **Action Space**: [SELL, HOLD, BUY]
-- **Reward**: Günlük portfolio değer değişimi
-
-## 📈 Performans
-
-Model eğitildikten sonra detaylı performans metrikleri ve grafikler oluşturulur.
+İlgili notlar: `DATA_GUIDE.md` (veri indirme), `PREDICTION_MODEL_README.md` (tahmin hattının tasarımı ve hedefleri), `docs/single_stock_pipeline.md`.
