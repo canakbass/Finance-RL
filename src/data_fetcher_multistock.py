@@ -29,6 +29,8 @@ class MultiStockDataFetcher:
                 )
             
             df = pd.read_csv(file_path, index_col=0, parse_dates=True)
+            # yfinance tarihleri yaz/kış saatine göre farklı ofset taşır; tek biçime getir
+            df.index = pd.to_datetime(df.index, utc=True).tz_localize(None).normalize()
             
             # Standardize column names (capitalize first letter)
             df.columns = [col.capitalize() for col in df.columns]
